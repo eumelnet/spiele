@@ -1,0 +1,59 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patience · Klondike</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#176751,#074236 65%,#042d27);color:#fff9ea;font:15px system-ui,sans-serif}main{width:min(96%,920px,115vh);margin:auto;padding:18px 0}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}h1{font:normal clamp(30px,5vw,46px) Georgia;margin:0}small{color:#efce8b;text-transform:uppercase;letter-spacing:3px;font-size:10px}#stats{font-variant-numeric:tabular-nums;color:#f4dfb6}button,select{color:inherit;font:inherit;border:1px solid #fff4;border-radius:9px;background:#053c35;padding:9px 13px;cursor:pointer}button:hover,select:hover{background:#176351}button:disabled{opacity:.45;cursor:default}.gold{background:#f5d899;color:#19352f;border-color:#ffeabc;font-weight:bold}.gold:hover{background:#ffeabc}nav{margin:15px 0;border-block:1px solid #ffedbf33;padding:12px 0;justify-content:flex-start}#new{margin-left:auto}#msg{font-size:14px;min-height:36px;color:#ffe1a0}#board{position:relative;container-type:inline-size;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.tile{position:absolute;width:13%;height:17.8cqw;border-radius:1cqw;padding:0;display:flex;align-items:center;justify-content:center;font: bold 5.4cqw Georgia;line-height:1;cursor:pointer;touch-action:manipulation}.slot,.slot:hover{color:#fffae455;background:#002b212e;border:.23cqw dashed #ffffee44}.card,.card:hover{background:linear-gradient(120deg,#fff,#fff8e5);color:#192c3e;border:1px solid #c8c2af;box-shadow:0 .32cqw .55cqw #001e2070;touch-action:none}.card.red{color:#c22e46}.corner{position:absolute;top:.45cqw;left:.55cqw;font:bold 2.65cqw/1 Arial,sans-serif;letter-spacing:-.1cqw}.bottom{transform:rotate(180deg);inset:auto .55cqw .45cqw auto}.back,.back:hover{background:repeating-linear-gradient(45deg,transparent 0 1cqw,#eac98866 1cqw 1.12cqw),repeating-linear-gradient(-45deg,#233f69 0 1cqw,#caaa74 1cqw 1.12cqw);border:.45cqw solid #fff3db;color:#ffe1a2}.seal{background:#203e66;border:.23cqw solid;border-radius:50%;padding:.55cqw;font-size:3cqw}.picked{outline:.4cqw solid #ffd159;filter:brightness(1.05)}.hint{outline:.45cqw solid #72ffde;outline-offset:-.45cqw}.moving{pointer-events:none;z-index:100;opacity:.92}.badge{position:absolute;bottom:.45cqw;right:.45cqw;background:#122940;color:white;padding:.4cqw .7cqw;border-radius:.5cqw;font: bold 2cqw system-ui}details{margin:18px 0;color:#d4e6de;line-height:1.6}summary{cursor:pointer;color:#f5d899}dialog{border:1px solid #d8be87;background:#093e34;color:white;border-radius:16px;max-width:92vw}dialog::backdrop{background:#001b18aa}h2{font:30px Georgia;color:#ffe1a0;margin:5px 0 15px}@media(max-width:620px){body{font-size:13px}button,select{padding:8px 6px}nav{gap:4px}#msg{font-size:12px}#stats{font-size:12px}.corner{font-size:3.05cqw}.card{border-width:.5px}}
+</style>
+<main><header><div><small>♠ &nbsp; Klondike</small><h1>Patience</h1></div><div id="stats"></div></header>
+<nav><button id="undo">↶ Zurück</button><button id="tip">Tipp</button><button id="finish">Auto</button><button id="new" class="gold">Neues Spiel</button></nav>
+<div id="msg" role="status"></div><div id="board" aria-label="Spielfeld"></div>
+<details><summary>Spielregeln &amp; Bedienung</summary><p>Lege alle 52 Karten auf den vier Feldern oben rechts ab, jeweils vom Ass bis zum König in derselben Kartenfarbe (♠ ♥ ♦ ♣).</p><p>In den sieben Spalten legst du absteigend und abwechselnd rot und schwarz an. Nur Könige dürfen mit oder ohne Gefolge auf eine leere Spalte. Verdeckte Karten drehen sich automatisch um.</p><p>Ziehe eine Karte oder wähle sie und danach ihr Ziel an. Für eine Folge wählst du deren oberste Karte. Doppelklick legt eine Karte direkt oben ab. Du kannst Karten von dort auch zurückholen.</p><p>Links oben ziehst du vom Stapel. Nur die oberste aufgedeckte Karte daneben ist spielbar. Ist der Stapel leer, kannst du ihn beliebig oft umdrehen. „Auto“ legt alle Karten ab, sobald keine mehr verdeckt und beide Stapel links leer sind. Nicht jede Mischung ist lösbar.</p></details></main>
+<dialog id="setup"><h2>Neue Partie</h2><p>Wie viele Karten möchtest du pro Zug ziehen?</p><div class="row"><button data-mode="1" class="gold">Eine Karte</button><button data-mode="3">Drei Karten</button><button id="cancel">Abbrechen</button></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),board=$('board'),symbols='♠♥♦♣',ranks=['A','2','3','4','5','6','7','8','9','10','B','D','K'],key='patience.klondike.1';
+const suit=c=>Math.floor(c/13),rank=c=>c%13,red=c=>[1,2].includes(suit(c)),label=c=>ranks[rank(c)]+symbols[suit(c)];
+// Stapel 0: Vorrat, 1: Ablage, 2–5: Zielfelder, 6–12: Spalten
+let g,historyList=[],sel=null,hint=null,drag=null,tipIndex=0;
+function start(mode){let d=Array.from({length:52},(_,i)=>i);for(let i=51;i;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+let p=Array.from({length:13},()=>[]),hidden=p.map(()=>0);for(let i=6;i<13;i++){hidden[i]=i-6;p[i]=d.splice(0,i-5)}p[0]=d;g={p,hidden,mode,moves:0};historyList=[];refresh()}
+function save(){try{localStorage.setItem(key,JSON.stringify({g,h:historyList.slice(-100)}))}catch{}}
+function remember(){historyList.push(JSON.stringify(g));g.moves++}
+function refresh(){tipIndex=0;sel=hint=drag=null;save();render()}
+function count(){return g.p.slice(2,6).reduce((n,p)=>n+p.length,0)}
+function ready(){return !g.p[0].length&&!g.p[1].length&&!g.hidden.some(Boolean)&&count()<52}
+function legal(a,i,b){let src=g.p[a],dst=g.p[b];if(a===b||a===0||b<2||i<g.hidden[a]||i>=src.length||(a<6&&i!==src.length-1))return false;
+let c=src[i],t=dst.at(-1);if(b<6)return i===src.length-1&&suit(c)===b-2&&rank(c)===dst.length;
+return dst.length?red(t)!==red(c)&&rank(c)+1===rank(t):rank(c)===12}
+function transfer(a,i,b){g.p[b].push(...g.p[a].splice(i));if(g.hidden[a]&&g.hidden[a]===g.p[a].length)g.hidden[a]--}
+function move(a,i,b){if(!legal(a,i,b))return false;remember();transfer(a,i,b);refresh();return true}
+function draw(){let [s,w]=g.p;if(!s.length&&!w.length)return;remember();if(!s.length)g.p[0]=w.splice(0).reverse();else for(let n=0;n<g.mode&&s.length;n++)w.push(s.pop());refresh()}
+function undo(){if(historyList.length){g=JSON.parse(historyList.pop());refresh()}}
+function auto(){if(!ready())return;remember();while(count()<52){let a=g.p.findIndex((p,k)=>k>=6&&p.length&&legal(k,p.length-1,2+suit(p.at(-1))));if(a<0)break;let p=g.p[a];transfer(a,p.length-1,2+suit(p.at(-1)));g.moves++}g.moves--;refresh()}
+function suggest(){let opts=[];for(let a=1;a<13;a++){let p=g.p[a];for(let i=g.hidden[a];i<p.length;i++)for(let b=2;b<13;b++)if(legal(a,i,b)&&!(a>=6&&!i&&!g.p[b].length&&b>=6))opts.push({a,i,b,score:a>=2&&a<6?0:i===g.hidden[a]&&i>0&&a>=6?5:b<6?4:a===1?3:2})}
+if(g.p[0].length||g.p[1].length)opts.push({a:0,score:1});opts.sort((x,y)=>y.score-x.score);sel=null;hint=opts[tipIndex++%opts.length];render(hint?hint.a?`${label(g.p[hint.a][hint.i])} → ${hint.b<6?'Zielfeld '+symbols[hint.b-2]:'Spalte '+(hint.b-5)}`:g.p[0].length?'Ziehe vom Stapel.':'Drehe den Stapel um.':'Kein direkter Zug gefunden.')}
+function render(text){board.replaceChildren();let won=count()===52;
+$('stats').textContent=`${g.mode}er-Zug · ${g.moves} Züge · ${count()}/52`;$('undo').disabled=!historyList.length;$('finish').disabled=!ready();$('tip').disabled=won;
+$('msg').textContent=won?'✦ Geschafft! Alle 52 Karten liegen richtig.':text||(sel?label(g.p[sel.a][sel.i])+' gewählt – wähle das Ziel.':ready()?'Mit „Auto“ kannst du die Partie abschließen.':'Ziehe eine Karte oder tippe erst die Karte und dann ihr Ziel an.');
+let height=39;
+function tile(a,i,x,y,cls,html,name){let e=document.createElement('button');e.className='tile '+cls;e.innerHTML=html;e.style.left=x+'%';e.style.top=y+'cqw';e.dataset.a=a;e.dataset.i=i;e.setAttribute('aria-label',name);if(sel&&sel.a===a&&i>=sel.i)e.classList.add('picked');if(hint&&((hint.a===a&&(!a||i===hint.i))||(hint.b===a&&i===g.p[a].length-1)))e.classList.add('hint');board.append(e);height=Math.max(height,y+18.4);return e}
+for(let a=0;a<13;a++){let p=g.p[a],x=(a<2?a:a<6?a+1:a-6)*14.5,y=a<6?0:20.6;
+if(!p.length){tile(a,-1,x,y,'slot',a===0?'↻':a===1?'':a<6?symbols[a-2]:'K',a===0?'Stapel umdrehen':a<6?'Ablage '+(symbols[a-2]||''):'Spalte '+(a-5));continue}
+let first=a===1?Math.max(0,p.length-g.mode):a<6?p.length-1:0;
+for(let i=first;i<p.length;i++){let c=p[i],back=!a||i<g.hidden[a],l=label(c),dx=a===1?(i-first)*4.7:0;
+let el=tile(a,i,x+dx,y,back?'back':'card'+(red(c)?' red':''),back?(!a?`<span class="seal">✦</span><span class="badge">${p.length}</span>`:''):`<span class="corner">${l}</span>${symbols[suit(c)]}<span class="corner bottom">${l}</span>`,back?(!a?'Karte ziehen':'Verdeckt'):l);
+if(a===1&&i<p.length-1)el.tabIndex=-1;if(a>=6)y+=back?1.65:3.85;
+}}
+board.style.height='auto';board.style.aspectRatio='100 / '+height;
+}
+function coords(e){return {a:+e.dataset.a,i:+e.dataset.i}}
+function playable(a,i){return a>0&&i>=g.hidden[a]&&(a>=6||i===g.p[a].length-1)}
+function tap({a,i}){hint=null;if(!a){draw();return}if(sel){if(move(sel.a,sel.i,a))return;if(sel.a===a&&sel.i===i){let c=g.p[a][i];if(move(a,i,2+suit(c)))return;sel=null;render();return}}
+sel=playable(a,i)?{a,i}:null;render()}
+board.onpointerdown=e=>{let t=e.target.closest('.tile');if(!t||e.button||!e.isPrimary)return;let {a,i}=coords(t);drag={a,i,x:e.clientX,y:e.clientY,els:[],id:e.pointerId};board.setPointerCapture(e.pointerId)};
+board.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;let {a,i,x,y}=drag,dx=e.clientX-x,dy=e.clientY-y;if(!playable(a,i))return;
+if(!drag.els.length&&Math.hypot(dx,dy)>6)drag.els=[...board.children].filter(el=>+el.dataset.a===a&&+el.dataset.i>=i);
+for(let el of drag.els){el.classList.add('moving');el.style.transform=`translate(${dx}px,${dy}px)`}};
+board.onpointerup=e=>{if(!drag||e.pointerId!==drag.id)return;let d=drag;drag=null;if(!d.els.length){tap(d);return}let t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.tile');if(!t||!move(d.a,d.i,+t.dataset.a)){sel=null;render('Dort passt die Karte nicht.')}};
+board.onpointercancel=()=>{drag=null;render()};board.onclick=e=>{let t=e.target.closest('.tile');if(t&&!e.detail)tap(coords(t))};
+$('undo').onclick=undo;$('tip').onclick=suggest;$('finish').onclick=auto;$('new').onclick=()=>$('setup').showModal();$('cancel').onclick=()=>$('setup').close();document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{$('setup').close();start(+b.dataset.mode)});
+try{let data=JSON.parse(localStorage.getItem(key));g=data.g;historyList=data.h;render()}catch{start(1)}
+</script></html>

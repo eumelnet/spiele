@@ -1,0 +1,85 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mahjong · Jadegarten</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#fff8e7;background:radial-gradient(ellipse at 50% 38%,#186050,#073a34 68%,#042a28);font:15px system-ui,sans-serif}main{width:min(1150px,94%);margin:auto;padding:20px 0}header,nav,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1,h2{font:normal 36px Georgia,serif;margin:0;letter-spacing:-1px}small{display:block;font:bold 10px system-ui;letter-spacing:3px;color:#ecc988;text-transform:uppercase}button,select{cursor:pointer;color:inherit;font:600 14px system-ui;border:1px solid #ffffff39;border-radius:12px;background:#ffffff09;padding:11px 15px;touch-action:manipulation}button:hover:not(:disabled),select:hover{background-color:#ffffff20}button:disabled{opacity:.38;cursor:default}option{background:#103f38}button:focus-visible,select:focus-visible{outline:3px solid #ffca68}#new,.gold{background:#f3d49d;color:#17392f}#new:hover,.gold:hover:not(:disabled){background:#ffe5af}nav{margin:18px 0 10px;border-top:1px solid #ecd79840;padding-top:14px}b{font:normal 24px Georgia;color:#ffdb96;margin-right:5px}nav span{color:#cbe4d8}section{position:relative;overflow:hidden;border:1px solid #f6d28a45;border-radius:22px;background:radial-gradient(ellipse,#ffffff08,#001f1f26);box-shadow:inset 0 0 42px #07242144}#board{position:relative;margin: auto;user-select:none}.tile{position:absolute;padding:0;border:0;border-radius:11% / 9%;background:linear-gradient(125deg,#fffef3,#f4e7cb);--rim:#cfbd97;--edge:#328b78;--shade:#0f5148;--depth:.08em;
+box-shadow:inset 0 0 0 max(1px,.025em) var(--rim),inset .025em .04em .045em white,
+.015em .045em #c5af85,.035em .085em var(--edge),.06em .135em var(--shade),
+var(--depth) var(--depth) .14em #001511ac;transition:filter .14s,transform .14s}
+.tile svg{display:block;width:100%;height:100%}
+.tile.peak{--rim:#ebaa32;--edge:#f4bd4b;--shade:#96500f;--depth:.13em;outline:.019em solid #fff1ad;outline-offset:-.049em;background:linear-gradient(140deg,#fff,#fff2cb)}
+.tile.blocked{cursor:not-allowed;background:linear-gradient(145deg,#ced8cc,#a4b9b0)}
+.tile.blocked svg{opacity:.58}
+.tile.covered{background:#728e83;--rim:#536f65;--edge:#23665d;--shade:#113e38}
+.tile.chosen,.tile.hint{background:#ffc771;outline:.055em solid #b34a17;outline-offset:-.075em;transform:translateY(-.07em)}
+.tile.hint{background:#abffdc;outline-color:#07865e}
+#legend{display:flex;align-items:center;justify-content:center;gap:18px;font-size:clamp(11px,2.9vw,13px);padding:10px 0 0;color:#d6e9df}
+#legend span{display:flex;align-items:center;gap:6px}
+#legend span:before{content:'';width:10px;height:13px;border-radius:3px;background:#fff8df;box-shadow:0 2px #399880}
+#legend #peak{color:#ffdf91;font-weight:700}#legend #peak:before{box-shadow:inset 0 0 0 2px #ffbd3c,0 2px #aa6215}
+#legend span:last-child:before{background:#afc1b6}
+@media(hover:hover){.tile:not(.blocked):hover{filter:brightness(1.08);transform:translateY(-.06em)}}#msg{text-align:center;color:#ffe2ab;min-height:24px;margin:12px 0}footer{justify-content:center}footer button{min-width:110px}dialog{max-width:min(420px,90vw);padding:28px;color:#fff7e6;background:#114b42;border:1px solid #c4b387;border-radius:20px;line-height:1.65}dialog::backdrop{background:#001d1bc9}#art{position:absolute;width:100%;height:100%;opacity:.13;pointer-events:none}@media(max-width:660px){main{width:98%;padding:10px 0}header,nav{padding-inline:8px}h1{font-size:29px}button,select{font-size:13px;padding:9px}nav{margin-top:10px;font-size:13px}nav .line{width:100%;justify-content:center;gap:22px}footer{gap:5px}footer button{min-width:0}section{border-radius:12px}#msg{font-size:13px}b{font-size:20px}}
+</style></head><body><main>
+<header><h1><small>Jadegarten</small>Mahjong</h1><div class="line"><button id="rules">Spielregeln</button><button id="new">Neue Partie</button></div></header>
+<nav><select id="level" aria-label="Figur und Schwierigkeit"><option>Lotus · Leicht · 36</option><option>Falter · Mittel · 72</option><option>Tempel · Schwer · 144</option></select><div class="line"><span><b id="count"></b>Steine</span><span><b id="pairs"></b>Paare frei</span><span><b id="clock">00:00</b>Zeit</span></div></nav>
+<section><svg id="art" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#ffdc99"><circle cx="500" cy="215" r="155"/><circle cx="500" cy="215" r="165"/><g id="waves"></g></svg><div id="legend"><span id="peak"></span><span>Frei</span><span>Blockiert</span></div><div id="board"></div></section>
+<div id="msg" role="status"></div><footer><button id="undo">↶ Zurück</button><button id="hint">◇ Tipp</button><button id="mix">⤨ Mischen</button><button id="reset">↻ Neustart</button></footer>
+</main><dialog id="info"><h2></h2><p></p><form method="dialog"><button class="gold">Weiter</button></form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), board=$('board');
+for(let y=0;y<25;y++)$('waves').innerHTML+=`<path transform="translate(0 ${y*8})" d="M0 225 Q90 110 250 290 T600 310 T1000 190"/>`;
+const red='#bb3a31',green='#127261',blue='#203f67',colors=[red,green,blue];
+const circle=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const patterns=['11','10 12','00 11 22','00 20 02 22','00 20 11 02 22','00 20 01 21 02 22','00 10 20 01 21 02 22','00 10 20 01 21 02 12 22','00 10 20 01 11 21 02 12 22'];
+function symbol(i){let s='',n=i%9+1;
+if(i<18){patterns[n-1].split(' ').forEach(([a,b],k)=>{let c=colors[(k+n+(i>=9?1:0))%3],scale=n===1?2.6:n<6?1.2:1;
+s+=`<g transform="translate(${50+(a-1)*27} ${64+(b-1)*34}) scale(${scale})">`+(i<9?circle(0,0,12,c)+circle(0,0,8,'#fff3d7')+circle(0,0,6,c)+circle(0,0,2,'#fff3d7'):`<path stroke="${c}" stroke-width="6" stroke-linecap="round" d="M-4 -11V11 M4 -11V11 M-7 -9H7 M-7 0H7 M-7 9H7"/>`)+'</g>'})}
+else if(i<27){s=`<text x="50" y="69" text-anchor="middle" font-family="Georgia,serif" font-weight="bold" font-size="70" fill="${blue}">${n}</text><path d="M23 86H77 M44 86Q42 104 26 110 M44 94H66L62 111H51" fill="none" stroke="${red}" stroke-width="6"/>`}
+else if(i<31){s=`<path d="M50 14L60 53L88 64L60 76L50 114L40 76L12 64L40 53Z" fill="${green}"/>`+circle(50,64,26,blue)+`<text x="50" y="77" font-family="serif" font-size="36" font-weight="bold" text-anchor="middle" fill="white">${'NOSW'[i-27]}</text>`}
+else{let m=i-27;for(let j=0;j<m;j++)s+=`<ellipse cx="50" cy="38" rx="${m>6?9:13}" ry="19" transform="rotate(${j*360/m} 50 64)" fill="${[red,green,blue,'#952760','#bd6c12'][m-4]}"/>`;s+=circle(50,64,13,'#efb442')+circle(50,64,6,red)}
+return `<svg viewBox="0 0 100 128" aria-hidden="true">${s}</svg>`}
+const icons=Array.from({length:36},(_,i)=>symbol(i));
+const layouts=[[[4,6,8,6,4],[0,2,4,2,0]],[[8,10,10,10,10,8],[2,4,2,2,4,2]],[[12,8,10,12,12,10,8,12],[0,6,6,6,6,6,6,0],[0,0,4,4,4,4,0,0],[0,0,0,2,2,0,0,0],[0,0,0,2,2,0,0,0]]];
+let tiles=[],selected=null,hints=[],past=[],initial,route=[],started=0,elapsed=0,w,h,won=false;
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function free(t,live){return !live.has(t.above)&&(!live.has(t.left)||!live.has(t.right))}
+function path(ids){let live=new Set(ids),p=[];while(live.size){let options=shuffle([...live].filter(i=>free(tiles[i],live)));if(options.length<2)return null;let a=options.pop(),b=options.pop();live.delete(a);live.delete(b);p.push([a,b])}return p}
+function deal(faces){let ids=tiles.filter(t=>t.face!==null).map(t=>t.id),p;for(let i=0;i<24&&!p;i++)p=path(ids);
+if(!p){p=initial.route.slice(-faces.length);tiles.forEach(t=>t.face=null)}
+route=p;shuffle(faces).forEach((f,i)=>p[i].forEach(j=>tiles[j].face=f))}
+function snapshot(){return {faces:tiles.map(t=>t.face),route}}
+function restore(s){tiles.forEach((t,i)=>t.face=s.faces[i]);route=s.route;selected=null;hints=[]}
+function start(){let layout=layouts[$('level').selectedIndex];w=Math.max(...layout[0]);h=layout[0].length;tiles=[];
+layout.forEach((rows,z)=>rows.forEach((len,y)=>{for(let j=0;j<len;j++)tiles.push({x:(w-len)/2+j,y,z,id:tiles.length,face:0})}));
+for(let t of tiles){let find=(dx,dz)=>tiles.find(o=>o.x===t.x+dx&&o.y===t.y&&o.z===t.z+dz)?.id;t.left=find(-1,0);t.right=find(1,0);t.above=find(0,1)}
+let pool=shuffle(icons.map((_,i)=>i)).slice(0,tiles.length/4);deal([...pool,...pool]);initial=snapshot();restart()}
+function restart(){restore(initial);past=[];won=false;started=0;elapsed=0;tick();draw('Wähle zwei gleiche, freie Steine.')}
+function tick(){if(started&&!won)elapsed=Math.floor((Date.now()-started)/1000);$('clock').textContent=[Math.floor(elapsed/60),elapsed%60].map(n=>String(n).padStart(2,'0')).join(':')}
+setInterval(tick,1000);
+function moves(){let live=new Set(tiles.filter(t=>t.face!==null).map(t=>t.id)),open=[...live].filter(i=>free(tiles[i],live)),pairs=[];for(let a of open)for(let b of open)if(a<b&&tiles[a].face===tiles[b].face)pairs.push([a,b]);return {live,open,pairs}}
+function size(){let unit=Math.min(board.parentElement.clientWidth/(w+.48),Math.max(310,innerHeight-295)/(h*1.29+.84),83);board.style.width=unit*(w+.48)+'px';board.style.height=unit*(h*1.29+.84)+'px';board.style.fontSize=unit+'px'}
+window.addEventListener('resize',size);
+function draw(message=''){let {live,open,pairs}=moves();size();board.replaceChildren();
+const highest=Math.max(-1,...[...live].map(i=>tiles[i].z));
+$('peak').textContent=highest<0?'Abgeräumt':`Oben · Ebene ${highest+1}`;
+for(let i of live){
+ let t=tiles[i],el=document.createElement('button'),covered=live.has(t.above),available=open.includes(i);
+ el.className=['tile',t.z===highest?'peak':'',covered?'covered':'',available?'':'blocked',selected===i?'chosen':'',hints.includes(i)?'hint':''].filter(Boolean).join(' ');
+ el.style.cssText=`font-size:inherit;width:.97em;height:1.255em;left:${t.x+.24-t.z*.075}em;top:${t.y*1.29+.52-t.z*.14}em;z-index:${t.z*20+t.y}`;
+ if(covered){el.tabIndex=-1;el.setAttribute('aria-hidden','true')}
+ else{el.innerHTML=icons[t.face];el.setAttribute('aria-label',`Motiv ${t.face+1}, Ebene ${t.z+1}, ${available?'frei':'blockiert'}`)}
+ el.onclick=()=>pick(i);board.append(el)
+}
+$('count').textContent=live.size;$('pairs').textContent=pairs.length;$('undo').disabled=!past.length;$('hint').disabled=!pairs.length;$('mix').disabled=!live.size;
+$('msg').textContent=!live.size?'Alle Paare gefunden!':!pairs.length?'Kein Paar mehr frei. Mische neu oder gehe einen Zug zurück.':message;
+}
+function pick(i){if(!moves().open.includes(i)){$('msg').textContent='Blockiert – oben und mindestens eine Seite müssen frei sein.';return}
+if(!started)started=Date.now();hints=[];if(selected===i){selected=null;draw();return}if(selected===null||tiles[selected].face!==tiles[i].face){let change=selected!==null;selected=i;draw(change?'Anderes Motiv – Auswahl gewechselt.':'Suche den passenden zweiten Stein.');return}
+past.push(snapshot());let a=selected;tiles[a].face=tiles[i].face=null;selected=null;route=route.some(p=>p.includes(a)&&p.includes(i))?route.filter(p=>!p.includes(a)):[];draw();if(!moves().live.size){tick();won=true;show('Geschafft!',`Du hast alle ${tiles.length/2} Paare in ${$('clock').textContent} gefunden.`)}}
+function show(title,text){let d=$('info');d.querySelector('h2').textContent=title;d.querySelector('p').textContent=text;d.showModal()}
+$('rules').onclick=()=>show('Spielregeln','Entferne alle Steine, indem du jeweils zwei gleiche Motive anklickst. Ein Stein ist frei, wenn kein anderer darauf liegt und links oder rechts Platz ist. Der Goldrand zeigt die höchste verbleibende Ebene. Helle Steine sind auf jeder Ebene spielbar, graugrüne Steine sind blockiert. Ein Tipp markiert ein spielbares Paar. Mischen verteilt die übrigen Motive neu und ordnet bei Bedarf auch die Steine um. Neustart wiederholt dieselbe Partie.');
+$('new').onclick=$('level').onchange=start;$('reset').onclick=restart;
+$('undo').onclick=()=>{restore(past.pop());if(won)started=Date.now()-elapsed*1000;won=false;draw('Letzte Aktion rückgängig gemacht.')};
+$('hint').onclick=()=>{selected=null;hints=route[0]||moves().pairs[0];draw('Die beiden mintgrünen Steine bilden ein Paar.')};
+$('mix').onclick=()=>{past.push(snapshot());let faces=tiles.map(t=>t.face).filter(f=>f!==null).sort((a,b)=>a-b).filter((_,i)=>i%2===0);deal(faces);selected=null;hints=[];draw('Die übrigen Steine wurden neu gemischt.')};
+start();
+</script></body></html>
